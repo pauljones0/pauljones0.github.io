@@ -2,29 +2,71 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Under Construction</title>
-  <link href='https://fonts.googleapis.com/css?family=Lato' rel='stylesheet' type='text/css'>
-  <link rel="stylesheet" href="css/styles.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paul Jones</title>
+  <meta name="description" content="Engineering notes on software correctness, cryptographic provenance, and reliable workflows for AI coding agents.">
+  <link rel="canonical" href="https://pauljones0.github.io/">
+  <link rel="alternate" type="application/rss+xml" title="Paul Jones" href="https://pauljones0.github.io/rss.xml">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Paul Jones">
+  <meta property="og:description" content="Engineering notes on software correctness, cryptographic provenance, and reliable workflows for AI coding agents.">
+  <meta property="og:url" content="https://pauljones0.github.io/">
+  <meta property="og:image" content="https://pauljones0.github.io/assets/images/devpost-cover-1200x800.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Paul Jones">
+  <meta name="twitter:description" content="Engineering notes on software correctness, cryptographic provenance, and reliable workflows for AI coding agents.">
+  <meta name="twitter:image" content="https://pauljones0.github.io/assets/images/devpost-cover-1200x800.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-  <div class="main">
-    <div class="construction-icon">🚧</div>
-    <h1>Website Under Construction</h1>
-    <p>I am working hard to bring you something amazing! Our website is currently under development and will be ready in approximately one month.</p>
-    <p>Thank you for your patience and understanding.</p>
-    <div class="countdown">
-      Expected Launch: <span id="launch-date"></span>
-    </div>
+  <div class="site-wrap">
+    <header class="site-header">
+      <a class="site-brand" href="./">Paul Jones</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="./" aria-current="page">Writing</a>
+        <a href="https://pauljones0.github.io/speccoven/">SpecCoven</a>
+        <a href="rss.xml">RSS</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="home-intro">
+        <h1 class="home-title">Notes on <em>verifiable</em> software &amp; agentic tooling.</h1>
+        <p class="home-lede">Building deterministic developer systems that bind passing tests to exact file bytes instead of trusting stale logs.</p>
+      </section>
+
+      <h2 class="section-label">Essays</h2>
+      <ul class="archive-list">
+        <li class="archive-item">
+          <a class="archive-link" href="posts/stale-green-tests/">
+            <span class="archive-date">2026-12-04</span>
+            <div>
+              <span class="archive-title">Why a real passing test run still shipped a broken auth check</span>
+              <span class="archive-deck">How one flipped operator after green tests slipped past agent context, the kiro-cli 3.7.1 hook bug we hit along the way, and how SpecCoven fails closed with SHA-256 evidence gates.</span>
+            </div>
+          </a>
+        </li>
+      </ul>
+
+      <h2 class="section-label">Software</h2>
+      <div class="work-row">
+        <strong><a href="https://pauljones0.github.io/speccoven/">SpecCoven</a></strong>
+        <span>Browser specimen lab, Kiro PreToolUse gate &amp; Git-native SHA-256 verifier · <a href="https://github.com/pauljones0/speccoven">Source</a></span>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <span>Paul Jones</span>
+      <div class="footer-links">
+        <a href="mailto:bethekind@gmail.com">Email</a>
+        <a href="https://github.com/pauljones0">GitHub</a>
+        <a href="https://www.linkedin.com/in/pauljones0/">LinkedIn</a>
+        <a href="rss.xml">RSS</a>
+      </div>
+    </footer>
   </div>
-  <div class="footer">
-    <p>Contact me:</p>
-    <ul class="social-links">
-      <li><a href="mailto:bethekind@gmail.com" aria-label="Email">📧 Email</a></li>
-      <li><a href="https://www.linkedin.com/in/pauljones0/" target="_blank" aria-label="LinkedIn">🔗 LinkedIn</a></li>
-      <li><a href="https://github.com/pauljones0" target="_blank" aria-label="GitHub">🐙 GitHub</a></li>
-    </ul>
-    <p>&copy; 2024 - All rights reserved</p>
-  </div>
-  <script src="js/main.js"></script>
 </body>
-</html> 
+</html>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Paul Jones</title>
+    <link>https://pauljones0.github.io/</link>
+    <description>Engineering notes on software correctness, cryptographic provenance, and reliable workflows for AI coding agents.</description>
+    <language>en-us</language>
+    <atom:link href="https://pauljones0.github.io/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Why a real passing test run still shipped a broken auth check</title>
+      <link>https://pauljones0.github.io/posts/stale-green-tests/</link>
+      <guid isPermaLink="true">https://pauljones0.github.io/posts/stale-green-tests/</guid>
+      <pubDate>Fri, 04 Dec 2026 07:00:00 GMT</pubDate>
+      <description>How one flipped operator after green tests slipped past agent context, the kiro-cli 3.7.1 hook bug that shaped our architecture, and how SpecCoven fails closed with SHA-256 evidence gates.</description>
+    </item>
+  </channel>
+</rss>

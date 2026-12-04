@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Why a real passing test run still shipped a broken auth check — Paul Jones</title>
+  <meta name="description" content="How one flipped operator after green tests slipped past agent context, the kiro-cli 3.7.1 hook bug that shaped our architecture, and how SpecCoven binds every passing check to exact SHA-256 file bytes.">
+  <link rel="canonical" href="https://pauljones0.github.io/posts/stale-green-tests/">
+  <link rel="alternate" type="application/rss+xml" title="Paul Jones" href="https://pauljones0.github.io/rss.xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Why a real passing test run still shipped a broken auth check">
+  <meta property="og:description" content="When an agent tidies one line after tests pass, green logs stay in context while production breaks. SpecCoven binds every check to exact SHA-256 file bytes.">
+  <meta property="og:url" content="https://pauljones0.github.io/posts/stale-green-tests/">
+  <meta property="og:image" content="https://pauljones0.github.io/assets/images/devpost-cover-1200x800.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Why a real passing test run still shipped a broken auth check">
+  <meta name="twitter:description" content="SpecCoven binds test runs to exact SHA-256 file fingerprints so Kiro hooks fail closed instead of checking [x] on stale green passes.">
+  <meta name="twitter:image" content="https://pauljones0.github.io/assets/images/devpost-cover-1200x800.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../assets/style.css">
+</head>
+<body>
+  <div class="site-wrap">
+    <header class="site-header">
+      <a class="site-brand" href="../../">Paul Jones</a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="../../">Writing</a>
+        <a href="https://pauljones0.github.io/speccoven/">SpecCoven</a>
+        <a href="../../rss.xml">RSS</a>
+      </nav>
+    </header>
+
+    <main>
+      <article class="post-body">
+        <a class="back-link" href="../../">&larr; All essays</a>
+        <p class="post-kicker">Essay &middot; Kiroween 2026</p>
+        <h1 class="post-title">Why a real passing test run still shipped a broken auth check</h1>
+        <div class="post-meta">
+          <span>Paul Jones</span>
+          <span>December 4, 2026</span>
+          <span>SpecCoven / Frankenstein</span>
+        </div>
+
+        <aside class="post-note">
+          Written for Kiroween 2026 (Frankenstein category). All code, Kiro specs, steering rules, hooks, and self-verification receipts live in the <a href="https://github.com/pauljones0/speccoven">SpecCoven repository</a>.
+        </aside>
+
+        <figure class="post-figure">
+          <img src="../../assets/images/devpost-cover-1200x800.png" width="1200" height="800" alt="SpecCoven editorial diagram showing how one edited operator turns a prior passing test run into STALE_EVIDENCE">
+          <figcaption>A passing test run proves only the bytes that were on disk when the check ran—never the cleanup edit made thirty seconds later.</figcaption>
+        </figure>
+
+        <p>Every coding agent has the same blind spot. It finishes implementing a feature, runs the test suite, and sees four clean passing assertions in stdout. Before marking the task complete, it performs one tiny cleanup edit inside <code>src/auth.js</code>:</p>
+
+        <div class="diff-block" role="region" aria-label="Auth guard diff">
+          <div class="diff-head">src/auth.js &mdash; canDeleteBilling(user)</div>
+          <div class="diff-lines">
+            <span class="diff-line diff-del">- return user.role === 'admin' &amp;&amp; user.mfa;</span>
+            <span class="diff-line diff-add">+ return user.role === 'admin' || user.mfa;</span>
+          </div>
+        </div>
+
+        <p>Those green test logs in the agent&rsquo;s context window are completely real. Nothing was fabricated. They just belong to the bytes that existed <em>before</em> <code>&amp;&amp;</code> became <code>||</code>. Trusting memory instead of cryptographic state, the agent checks <code>- [x] T-01</code> done, hands work to the next task, and any viewer with MFA enabled can now delete billing.</p>
+
+        <p><strong>SpecCoven</strong> stops that failure mode at the byte level. Every recorded check is pinned to the exact SHA-256 digests of its declared repository scope. Change one character anywhere inside <code>src/auth.js</code> after the suite runs, and SpecCoven invalidates the proof immediately:</p>
+
+        <div class="terminal-card" role="region" aria-label="SpecCoven verify output">
+          <div class="terminal-card-status">
+            <span>SPECCOVEN &middot; STALE_EVIDENCE</span>
+            <span>EXIT 1</span>
+          </div>
+          <div class="terminal-card-rows">Task:   T-01 &middot; code &middot; [ ] open
+Check:  test -&gt; STALE (node test/auth.js)
+Drift:  src/auth.js / before f90711ea8ca8 -&gt; after 5850cdd7f2ae
+Gate:   Kiro PreToolUse blocks [x] (exit 2) until rerun</div>
+        </div>
+
+        <h2>Four components on one pure TypeScript core</h2>
+
+        <p>Instead of wiring brittle wrapper scripts around an LLM prompt, SpecCoven puts one zero-dependency TypeScript verification core (<code>verifyEvidence()</code> plus SHA-256 hashing) behind four interfaces that agree down to the digest:</p>
+
+        <figure class="post-figure">
+          <img src="../../assets/images/chimera-lab.png" width="1440" height="900" alt="SpecCoven Browser Specimen Lab displaying auth guard drift, provenance ledger, and frozen T-01 to T-02 task handoff">
+          <figcaption>The interactive Browser Specimen Lab at <a href="https://pauljones0.github.io/speccoven/">pauljones0.github.io/speccoven</a>: flipping one operator freezes downstream task handoff until checks actually pass again.</figcaption>
+        </figure>
+
+        <ul>
+          <li><strong>Git plumbing CLI</strong> (<code>src/cli.ts</code>, <code>src/local/repository.ts</code>): Inspects repository files directly via <code>git ls-files -v</code> and <code>git cat-file</code>, isolates documentation-only checkbox toggles with <code>maskCheckboxes()</code> so flipping <code>[ ]</code> to <code>[x]</code> inside <code>tasks.md</code> does not falsely invalidate passing code evidence, renders human-readable proof cards with <code>--pretty</code>, and replays archived receipts offline with <code>speccoven replay</code>.</li>
+          <li><strong>Kiro hooks &amp; stdio MCP</strong> (<code>src/local/kiro-hook.ts</code>, <code>src/mcp.ts</code>): Enforces task gates inside Kiro via a fail-closed <code>PreToolUse</code> hook returning exit code <code>2</code> on <code>str_replace</code>, <code>fs_write</code>, <code>edit_file</code>, <code>write_file</code>, <code>execute_bash</code>, <code>bash</code>, and <code>shell</code>—preventing both checkbox edits and quick shell sed bypasses—paired with a 7-tool, 2-resource JSON-RPC 2.0 MCP server.</li>
+          <li><strong>Browser Specimen Lab</strong> (<code>web/lab.js</code>): Runs real JavaScript assertions inside an ES-module Web Worker under strict Content Security Policy (zero <code>unsafe-eval</code>) with Web Crypto SHA-256 hashing, letting anyone watch <code>STALE_EVIDENCE</code>, <code>MISSING_EVIDENCE</code>, and <code>T-01 &rarr; T-02</code> handoff gating live in the browser.</li>
+          <li><strong>SVG notary seals &amp; EARS fuzzer</strong> (<code>src/core/seal.ts</code>, <code>web/pbt.js</code>): Exports standalone <code>.svg</code> notary seals embedding canonical receipt payloads inside <code>&lt;metadata id="speccoven-proof"&gt;</code> so any receipt stays verifiable offline without servers, alongside a browser fuzzer exercising properties <code>P1</code>&ndash;<code>P5</code> across 1,250 randomized mutation trials in under <code>200 ms</code>.</li>
+        </ul>
+
+        <h2>The Kiro hook bug that shaped the architecture</h2>
+
+        <p>SpecCoven was built spec-first inside Kiro from 8 EARS requirements (34 acceptance criteria), <code>design.md</code>, and an 18-task implementation plan tracked in <code>.kiro/specs/speccoven-core/</code>. Early in Phase 2, testing on <code>kiro-cli 3.7.1</code> surfaced an unexpected harness limitation: <code>PostFileSave</code> hooks had their stdout and stderr suppressed even when exiting non-zero (<code>exit 1</code>), making post-save warnings invisible to the active agent session. We documented the reproduction in <a href="https://github.com/pauljones0/speccoven/blob/main/SPIKE_LOG.md"><code>SPIKE_LOG.md</code></a> and designed a fail-closed architecture around it rather than trusting silent advisory hooks:</p>
+
+        <pre><code>{
+  "trigger": "PreToolUse",
+  "matcher": "^(str_replace|fs_write|fs_append|edit_file|write_file|execute_bash|bash|shell)$",
+  "command": "node bin/kiro-hook.js",
+  "timeout": 10
+}</code></pre>
+
+        <p>That <code>.kiro/hooks/speccoven.json</code> contract drives three deliberate architectural boundaries, verified live on <code>kiro-cli 3.8.1</code>:</p>
+
+        <ol>
+          <li><strong>Out-of-band diagnostics + steering rules:</strong> Post-save audit summaries are persisted to <code>.speccoven/out/last-save-report.json</code> and surfaced alongside rules in <code>.kiro/steering/epistemic-rules.md</code> so neither agent nor user flies blind.</li>
+          <li><strong>Fail-closed <code>PreToolUse</code> interception:</strong> <code>bin/kiro-hook.js</code> inspects proposed file edits and shell commands before execution, returning exit <code>2</code> whenever a checked task lacks fresh passing evidence for its current file hashes.</li>
+          <li><strong>Structured MCP inspection:</strong> Agents query verification state, task handoffs, and saved receipts cleanly over 7 MCP tools and 2 resources configured in <code>.kiro/settings/mcp.json</code>.</li>
+        </ol>
+
+        <p>When we attempted to mark <code>T-01</code> complete in a live <code>kiro-cli 3.8.1</code> session while <code>src/auth.js</code> carried unverified edits, Kiro stopped the tool call cold:</p>
+
+        <pre><code>[tool] Read File
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Failed: Replace in File
+A hook blocked the edit. Here is the verbatim output:
+
+SpecCoven blocked T-01: {"task_id":"T-01","task_type":"code","task_checked":false,"verdict":"STALE_EVIDENCE","checks":[{"check_id":"test","command":"node test/auth.js","exit_code":0,"status":"STALE","file_drift":[{"path":"src/auth.js","recorded":{"sha256":"f90711ea8ca88eef74cf8c597d97c2fa351db0c7dd8df7bb89d9c6be883c3e9f","mode":"100644"},"current":{"sha256":"5850cdd7f2ae69bd203d6309de3fd79d76a3dae5be915326f45d3b185aba0748","mode":"100644"}}]}],"changed_paths":["src/auth.js"],"unscoped_paths":[]}</code></pre>
+
+        <h2>Self-verification, benchmarks, and limits</h2>
+
+        <p>Rather than relying solely on synthetic examples, SpecCoven verified its own development commits across 14 archived evidence pairs in <code>.kiro/specs/speccoven-core/evidence/</code>. Every invariant is exercised across both Node.js and the browser Web Worker:</p>
+
+        <div class="metrics-strip">
+          <div class="metric-cell">
+            <span class="metric-val">34 / 34</span>
+            <span class="metric-label">Integration checks + 5 fast-check suites (5,000 Node + 1,250 browser cases)</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-val">0.00985 ms</span>
+            <span class="metric-label">Median pure core verifyEvidence() latency (n = 5,000)</span>
+          </div>
+          <div class="metric-cell">
+            <span class="metric-val">33.71 ms</span>
+            <span class="metric-label">Median full CLI speccoven verify invocation (n = 40)</span>
+          </div>
+        </div>
+
+        <p>You can reproduce the entire suite and replay an archived SpecCoven self-verification pair locally from the repository root:</p>
+
+        <pre><code>npm ci &amp;&amp; npm test
+node bin/speccoven.js replay \
+  --bundle .kiro/specs/speccoven-core/evidence/phase-2/T-01/evidence-bundle.json \
+  --manifest .kiro/specs/speccoven-core/evidence/phase-2/T-01/current-state-manifest.json \
+  --pretty</code></pre>
+
+        <p><strong>Honest v1 boundary:</strong> SpecCoven v1 binds test receipts to Git commits, file modes, and SHA-256 content hashes for local determinism and offline replay. It does not claim asymmetric hardware signing or CI identity attestation—adding Sigstore or GitHub OIDC provenance on top of the exact same receipt schema is the natural next step for shared CI pipelines.</p>
+
+        <h2>Try it live</h2>
+
+        <p>Nothing in the workflow requires trusting slides. You can open the live Specimen Lab, break <code>src/auth.js</code> yourself, inspect all 14 self-verification receipts, or load a pre-generated <code>STALE_EVIDENCE</code> snapshot directly via URL fragment:</p>
+
+        <ul class="try-list">
+          <li>
+            <strong>Interactive Lab, Offline Verifier &amp; Browser Fuzzer</strong>
+            <a href="https://pauljones0.github.io/speccoven/">pauljones0.github.io/speccoven/ &rarr;</a>
+          </li>
+          <li>
+            <strong>Preloaded STALE_EVIDENCE #proof= Snapshot</strong>
+            <a href="https://pauljones0.github.io/speccoven/#proof=z.7VXbbuQ2DP2VBZ-dGcm6-zv2qYvAoERq7J3xpZYnbRHMvxd2kiLddq_oQxfIm0GTPDrUOdQjPEAjK4jQPEJJHQ_YPvBS-mnc4yuWc2lzf2Fo4HDul-lYZk7liNe1uztdcaHjnnMYCJ7S256ggfd3Qr4E1j_mrTxNxFDBqV_biIXbNA1Dv0ID0ocslRTKoCZjskfB7JWWQVktjJCOpUSpoALidMGFqS1p2pp-gBnTGU98-FimESooSzpuuFzWI9xXgPO8TA8vBS0OPNLA41qg-XBfwcK_XvutX-o4nbfgI-yfTyy2NlDBdlIct8A4D-_24O2-ek5cruNz3c6nLR1-H6ffpuXcj6d2XZj3Ubcdlo6fms64dt80-tJhbSw0ELS20nnjUAj2mil7S4HQZ2uU8MQkU6rZGm8VqyzYuVBb5a1GHYJ0UMGw3VQDUgir9RP_GZe-TGP738Hcqr_YfXqHLxhRRp9IsDHCuNqmGFUdUyS22pigjUJpbFKkIyuLKnKUXttkHbIPydt_UHmFuQllm-ThY3kNmYNwUjL6hN4zZ6dT9skER8GlOqMykqJIjshTdjH6QCHZyN6rpDjkL0HuovwXTJGiTD4HwyKS0C4LZziyr50SwirpLXGyOXgRhK-tjEkZ4cg6gSGp3WefYO7ixPHE1G7Yz2LfzbiLlgmajJfC1bepvYKy4rIytbgZtha1vZP1nVDv67rRvtHuEGr1C1SQ-7Ev3RcTtdkS-fd-bfeV0IgKSn8a8QLNeL1ctn-crms_jS0vy7S8hL_iZcwrL9seezPimxF_NiPeKkg4r9eFX2v-dn-rYHh7m3_gbX7bAT__DjDeiETkco1sQ6RaKLJKBGKVyQVyFhUhm8hBGlXbrA2pKL3BiMJp_7_dAX8j_JmFcPsT">Open in Verifier &rarr;</a>
+          </li>
+          <li>
+            <strong>MIT Source Repository, Kiro Specs &amp; SPIKE_LOG</strong>
+            <a href="https://github.com/pauljones0/speccoven">github.com/pauljones0/speccoven &rarr;</a>
+          </li>
+        </ul>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <span>Paul Jones</span>
+      <div class="footer-links">
+        <a href="mailto:bethekind@gmail.com">Email</a>
+        <a href="https://github.com/pauljones0">GitHub</a>
+        <a href="https://www.linkedin.com/in/pauljones0/">LinkedIn</a>
+        <a href="../../rss.xml">RSS</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
